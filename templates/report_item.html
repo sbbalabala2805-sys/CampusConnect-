@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}Report Lost or Found Item – CampusConnect{% endblock %}
+
+{% block content %}
+<div class="report-wrapper">
+    <div class="report-card">
+        <div class="auth-header">
+            <div class="auth-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+            </div>
+            <h1>Report a Lost or Found Item</h1>
+            <p>Provide clear details and an optional photo so campus members can identify it quickly.</p>
+        </div>
+
+        <form method="POST" action="{{ url_for('report_item') }}" enctype="multipart/form-data">
+            <!-- Lost vs Found Selector -->
+            <div class="form-group">
+                <label class="form-label">Report Type</label>
+                <div class="type-toggle-grid">
+                    <label class="type-option">
+                        <input
+                            type="radio"
+                            name="item_type"
+                            value="lost"
+                            class="type-radio"
+                            {% if selected_type != 'found' %}checked{% endif %}
+                        >
+                        <span class="type-card type-card-lost">
+                            <strong>Lost Item</strong>
+                            <small>I misplaced something on campus</small>
+                        </span>
+                    </label>
+
+                    <label class="type-option">
+                        <input
+                            type="radio"
+                            name="item_type"
+                            value="found"
+                            class="type-radio"
+                            {% if selected_type == 'found' %}checked{% endif %}
+                        >
+                        <span class="type-card type-card-found">
+                            <strong>Found Item</strong>
+                            <small>I found someone else's item</small>
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Item Title -->
+            <div class="form-group">
+                <label class="form-label" for="title">Item Title</label>
+                <input
+                    type="text"
+                    id="title"
+                    name="title"
+                    class="form-control"
+                    placeholder="e.g. Blue Hydro Flask Bottle / Student ID Card"
+                    value="{{ form_data.get('title', '') if form_data else '' }}"
+                    maxlength="120"
+                    required
+                >
+            </div>
+
+            <!-- Category & Date -->
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label class="form-label" for="category">Category</label>
+                    <select id="category" name="category" class="form-control" required>
+                        <option value="" disabled {% if not form_data.get('category') %}selected{% endif %}>Select a category</option>
+                        {% for cat in categories %}
+                            <option value="{{ cat }}" {% if form_data.get('category') == cat %}selected{% endif %}>{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="event_date">Date Lost / Found</label>
+                    <input
+                        type="date"
+                        id="event_date"
+                        name="event_date"
+                        class="form-control"
+                        max="{{ today_date }}"
+                        value="{{ form_data.get('event_date', today_date) if form_data else today_date }}"
+                        required
+                    >
+                </div>
+            </div>
+
+            <!-- Campus Location -->
+            <div class="form-group">
+                <label class="form-label" for="location">Campus Location</label>
+                <input
+                    type="text"
+                    id="location"
+                    name="location"
+                    class="form-control"
+                    placeholder="e.g. Central Library 2nd Floor, Main Cafeteria, CS Block Room 204"
+                    value="{{ form_data.get('location', '') if form_data else '' }}"
+                    maxlength="150"
+                    required
+                >
+            </div>
+
+            <!-- Description -->
+            <div class="form-group">
+                <label class="form-label" for="description">Description</label>
+                <textarea
+                    id="description"
+                    name="description"
+                    class="form-control"
+                    rows="4"
+                    placeholder="Describe color, brand, size, stickers, or distinguishing marks..."
+                    required
+                >{{ form_data.get('description', '') if form_data else '' }}</textarea>
+            </div>
+
+            <!-- Optional Photo Upload + Live Preview -->
+            <div class="form-group">
+                <label class="form-label" for="itemImageInput">Item Photo (Optional)</label>
+                <div class="upload-box">
+                    <input
+                        type="file"
+                        id="itemImageInput"
+                        name="image"
+                        class="form-control"
+                        accept=".png,.jpg,.jpeg,.gif,.webp"
+                    >
+                    <span class="form-hint">Allowed formats: PNG, JPG, JPEG, GIF, WEBP (max 5 MB).</span>
+
+                    <div id="imagePreviewWrapper" class="image-preview-wrapper hidden">
+                        <img id="imagePreviewImg" src="#" alt="Selected item preview" class="image-preview-img">
+                        <button type="button" id="clearImageBtn" class="btn btn-outline btn-sm">Remove Photo</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="report-actions">
+                <a href="{{ url_for('home') }}" class="btn btn-outline">Cancel</a>
+                <button type="submit" class="btn btn-purple">Submit Item Report</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

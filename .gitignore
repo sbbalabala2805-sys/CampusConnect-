@@ -1,0 +1,24 @@
+# Python virtual environment
+.venv/
+venv/
+env/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local SQLite database (auto-generated on startup)
+campusconnect.db
+*.db
+*.sqlite3
+
+# Locally uploaded test images (keep the folder via .gitkeep)
+static/uploads/*
+!static/uploads/.gitkeep
+
+# Environment variables & editor files
+.env
+.vscode/
+.DS_Store
+Thumbs.db

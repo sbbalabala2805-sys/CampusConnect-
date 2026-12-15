@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Student Registration – CampusConnect{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <div class="auth-card auth-card-purple">
+        <div class="auth-header">
+            <div class="auth-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="8.5" cy="7" r="4"></circle>
+                    <line x1="20" y1="8" x2="20" y2="14"></line>
+                    <line x1="23" y1="11" x2="17" y2="11"></line>
+                </svg>
+            </div>
+            <h1>Create Student Account</h1>
+            <p>Join CampusConnect to post lost/found items and verify claims.</p>
+        </div>
+
+        <form method="POST" action="{{ url_for('register') }}" id="registerForm">
+            <div class="form-group">
+                <label class="form-label" for="full_name">Full Name</label>
+                <input
+                    type="text"
+                    id="full_name"
+                    name="full_name"
+                    class="form-control"
+                    placeholder="e.g. Karthik Raj"
+                    value="{{ form_data.get('full_name', '') if form_data else '' }}"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="student_id">Student ID / Roll Number</label>
+                <input
+                    type="text"
+                    id="student_id"
+                    name="student_id"
+                    class="form-control"
+                    placeholder="e.g. 24CS045"
+                    value="{{ form_data.get('student_id', '') if form_data else '' }}"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="email">College Email</label>
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    class="form-control"
+                    placeholder="e.g. karthik@college.edu"
+                    value="{{ form_data.get('email', '') if form_data else '' }}"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="password">Password</label>
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    class="form-control"
+                    placeholder="Minimum 6 characters"
+                    minlength="6"
+                    required
+                >
+                <span class="form-hint">Use at least 6 characters.</span>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="confirm_password">Confirm Password</label>
+                <input
+                    type="password"
+                    id="confirm_password"
+                    name="confirm_password"
+                    class="form-control"
+                    placeholder="Re-enter your password"
+                    minlength="6"
+                    required
+                >
+            </div>
+
+            <button type="submit" class="btn btn-purple btn-block">Create Account</button>
+        </form>
+
+        <div class="auth-footer">
+            Already registered?
+            <a href="{{ url_for('login') }}">Sign in here</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
