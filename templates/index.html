@@ -157,6 +157,10 @@
                             <span><strong>Location:</strong> {{ item['location'] }}</span>
                             <span><strong>Date:</strong> {{ item['event_date'] }} &bull; <strong>By:</strong> {{ item['reporter_name'] }}</span>
                         </div>
+
+                        <a href="{{ url_for('item_detail', item_id=item['id']) }}" class="btn btn-outline btn-sm btn-block" style="margin-top: 8px;">
+                            View Details &amp; Claim &rarr;
+                        </a>
                     </div>
                 </article>
             {% endfor %}
@@ -184,7 +188,7 @@
 <section id="how-it-works">
     <div class="section-header">
         <h2 class="section-title">How CampusConnect Works</h2>
-        <span class="badge badge-open">Step 5 Active</span>
+        <span class="badge badge-open">Step 6 Active</span>
     </div>
 
     <div class="grid-3">
@@ -216,11 +220,11 @@
 
 <!-- Next Step Preview Banner -->
 <section class="empty-state">
-    <h3>Live Search &amp; Filtering Active!</h3>
+    <h3>Claim Requests &amp; Activity Tracking Active!</h3>
     <p>
-        Step 5 is complete: search by keyword, Lost/Found type, category, and status.
-        Next, we will add Item Details &amp; Claim Requests (Step 6)!
+        Step 6 is complete: students can open any item, submit verification proof to claim it, and track statuses in My Activity.
+        Next, we will build the Admin Dashboard (Step 7) to approve or reject claims!
     </p>
-    <span class="badge badge-claimed">Next Up: Step 6 – Claim Requests &amp; My Activity</span>
+    <span class="badge badge-claimed">Next Up: Step 7 – Admin Dashboard</span>
 </section>
 {% endblock %}

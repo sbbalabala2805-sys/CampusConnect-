@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}{{ item['title'] }} – CampusConnect{% endblock %}
+
+{% block content %}
+<div class="breadcrumb-bar">
+    <a href="{{ url_for('home') }}" class="breadcrumb-link">&larr; Back to All Items</a>
+</div>
+
+<div class="detail-grid">
+    <!-- Left Column: Item Photo & Key Metadata -->
+    <div class="detail-left">
+        <div class="detail-photo-card">
+            {% if item['image_path'] %}
+                <img
+                    src="{{ url_for('static', filename=item['image_path']) }}"
+                    alt="{{ item['title'] }}"
+                    class="detail-photo"
+                >
+            {% else %}
+                <div class="detail-photo-placeholder">
+                    <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                        <polyline points="21 15 16 10 5 21"></polyline>
+                    </svg>
+                    <span>No Photo Provided</span>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="card detail-meta-card">
+            <h3>Report Details</h3>
+            <ul class="detail-meta-list">
+                <li>
+                    <span>Category</span>
+                    <strong>{{ item['category'] }}</strong>
+                </li>
+                <li>
+                    <span>Location</span>
+                    <strong>{{ item['location'] }}</strong>
+                </li>
+                <li>
+                    <span>Date {{ 'Lost' if item['item_type'] == 'lost' else 'Found' }}</span>
+                    <strong>{{ item['event_date'] }}</strong>
+                </li>
+                <li>
+                    <span>Posted By</span>
+                    <strong>{{ item['reporter_name'] }} ({{ item['reporter_student_id'] }})</strong>
+                </li>
+                <li>
+                    <span>Total Claims</span>
+                    <strong>{{ claim_count }}</strong>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Right Column: Description & Claim Request Form -->
+    <div class="detail-right">
+        <div class="card detail-info-card">
+            <div class="item-badges" style="margin-bottom: 12px;">
+                {% if item['item_type'] == 'lost' %}
+                    <span class="badge badge-lost">LOST ITEM</span>
+                {% else %}
+                    <span class="badge badge-found">FOUND ITEM</span>
+                {% endif %}
+
+                {% if item['status'] == 'open' %}
+                    <span class="badge badge-open">Open for Claims</span>
+                {% elif item['status'] == 'claimed' %}
+                    <span class="badge badge-claimed">Claimed</span>
+                {% else %}
+                    <span class="badge badge-resolved">Resolved</span>
+                {% endif %}
+            </div>
+
+            <h1 class="detail-title">{{ item['title'] }}</h1>
+            <p class="detail-description">{{ item['description'] }}</p>
+        </div>
+
+        <!-- Claim Request Panel -->
+        <div class="card claim-box">
+            <h2>
+                {% if item['item_type'] == 'found' %}
+                    Claim This Item
+                {% else %}
+                    Found This Item? Submit a Match / Claim
+                {% endif %}
+            </h2>
+            <p class="section-subtitle" style="margin-bottom: 16px;">
+                {% if item['item_type'] == 'found' %}
+                    Describe unique details (stickers, serial number, contents) to prove ownership.
+                {% else %}
+                    Let the owner and campus admin know where you found it or how to verify the match.
+                {% endif %}
+            </p>
+
+            {% if item['status'] != 'open' %}
+                <div class="claim-status-box claim-status-info">
+                    <strong>This item is marked as {{ item['status'] | upper }}.</strong>
+                    <p>New claim requests are closed for this item.</p>
+                </div>
+
+            {% elif not session.get('user_id') %}
+                <div class="claim-status-box claim-status-info">
+                    <strong>Sign in required to submit a claim</strong>
+                    <p>Please log in with your student account so admins can verify your identity.</p>
+                    <div style="display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap;">
+                        <a href="{{ url_for('login') }}" class="btn btn-primary btn-sm">Login</a>
+                        <a href="{{ url_for('register') }}" class="btn btn-purple btn-sm">Create Student Account</a>
+                    </div>
+                </div>
+
+            {% elif item['user_id'] == session.get('user_id') %}
+                <div class="claim-status-box claim-status-info">
+                    <strong>You posted this report</strong>
+                    <p>You cannot claim your own post. Track incoming updates from your <a href="{{ url_for('my_activity') }}">My Activity</a> page.</p>
+                </div>
+
+            {% elif user_claim and user_claim['status'] in ('pending', 'approved') %}
+                <div class="claim-status-box {% if user_claim['status'] == 'approved' %}claim-status-approved{% else %}claim-status-pending{% endif %}">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
+                        <strong>Your Claim Request</strong>
+                        {% if user_claim['status'] == 'approved' %}
+                            <span class="badge badge-approved">Approved</span>
+                        {% else %}
+                            <span class="badge badge-pending">Pending Admin Review</span>
+                        {% endif %}
+                    </div>
+                    <p><strong>Proof Submitted:</strong> {{ user_claim['proof_details'] }}</p>
+                    <p><strong>Contact Phone:</strong> {{ user_claim['contact_phone'] }}</p>
+                    {% if user_claim['admin_note'] %}
+                        <p style="margin-top: 6px;"><strong>Admin Note:</strong> {{ user_claim['admin_note'] }}</p>
+                    {% endif %}
+                </div>
+
+            {% else %}
+                {% if user_claim and user_claim['status'] == 'rejected' %}
+                    <div class="claim-status-box claim-status-rejected" style="margin-bottom: 16px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
+                            <strong>Previous Claim Was Rejected</strong>
+                            <span class="badge badge-rejected">Rejected</span>
+                        </div>
+                        {% if user_claim['admin_note'] %}
+                            <p><strong>Admin Note:</strong> {{ user_claim['admin_note'] }}</p>
+                        {% endif %}
+                        <p>You may submit updated verification details below.</p>
+                    </div>
+                {% endif %}
+
+                <form method="POST" action="{{ url_for('submit_claim', item_id=item['id']) }}">
+                    <div class="form-group">
+                        <label class="form-label" for="proof_details">Proof / Verification Details</label>
+                        <textarea
+                            id="proof_details"
+                            name="proof_details"
+                            class="form-control"
+                            rows="4"
+                            placeholder="Mention hidden marks, contents inside bag, phone wallpaper, ID details, or exact time/place..."
+                            required
+                        ></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="contact_phone">Contact Phone Number</label>
+                        <input
+                            type="text"
+                            id="contact_phone"
+                            name="contact_phone"
+                            class="form-control"
+                            placeholder="e.g. 9876543210"
+                            maxlength="20"
+                            required
+                        >
+                        <span class="form-hint">Shared only with the campus admin for handover coordination.</span>
+                    </div>
+
+                    <button type="submit" class="btn btn-purple btn-block">Submit Claim Request</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

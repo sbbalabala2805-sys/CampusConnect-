@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}My Activity – CampusConnect{% endblock %}
+
+{% block content %}
+<div class="section-header" style="margin-bottom: 24px;">
+    <div>
+        <h1 class="section-title" style="font-size: 1.65rem;">My Activity</h1>
+        <p class="section-subtitle">Track the items you reported and the status of your submitted claim requests.</p>
+    </div>
+    <a href="{{ url_for('report_item') }}" class="btn btn-purple">+ Report New Item</a>
+</div>
+
+<!-- Section 1: My Claim Requests -->
+<section class="activity-section">
+    <div class="section-header">
+        <h2 class="section-title">My Claim Requests ({{ my_claims | length }})</h2>
+    </div>
+
+    {% if my_claims %}
+        <div class="activity-list">
+            {% for claim in my_claims %}
+                <article class="card activity-row">
+                    <div class="activity-main">
+                        <div class="item-badges" style="margin-bottom: 8px; justify-content: flex-start; flex-wrap: wrap;">
+                            {% if claim['item_type'] == 'lost' %}
+                                <span class="badge badge-lost">LOST</span>
+                            {% else %}
+                                <span class="badge badge-found">FOUND</span>
+                            {% endif %}
+
+                            {% if claim['status'] == 'pending' %}
+                                <span class="badge badge-pending">Pending Review</span>
+                            {% elif claim['status'] == 'approved' %}
+                                <span class="badge badge-approved">Approved</span>
+                            {% else %}
+                                <span class="badge badge-rejected">Rejected</span>
+                            {% endif %}
+                        </div>
+
+                        <h3>
+                            <a href="{{ url_for('item_detail', item_id=claim['item_id']) }}">{{ claim['item_title'] }}</a>
+                        </h3>
+                        <p class="activity-proof"><strong>Your Proof:</strong> {{ claim['proof_details'] }}</p>
+                        <p class="activity-sub">
+                            <strong>Location:</strong> {{ claim['item_location'] }} &bull;
+                            <strong>Contact:</strong> {{ claim['contact_phone'] }}
+                        </p>
+                        {% if claim['admin_note'] %}
+                            <p class="activity-note"><strong>Admin Note:</strong> {{ claim['admin_note'] }}</p>
+                        {% endif %}
+                    </div>
+
+                    <div class="activity-actions">
+                        <a href="{{ url_for('item_detail', item_id=claim['item_id']) }}" class="btn btn-outline btn-sm">View Item</a>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <h3>No Claim Requests Yet</h3>
+            <p>When you submit a claim for a lost or found item, its review status will appear here.</p>
+            <a href="{{ url_for('home') }}" class="btn btn-primary btn-sm">Browse Items</a>
+        </div>
+    {% endif %}
+</section>
+
+<!-- Section 2: My Reported Items -->
+<section class="activity-section">
+    <div class="section-header">
+        <h2 class="section-title">My Reported Items ({{ my_items | length }})</h2>
+    </div>
+
+    {% if my_items %}
+        <div class="activity-list">
+            {% for item in my_items %}
+                <article class="card activity-row">
+                    <div class="activity-item-wrap">
+                        {% if item['image_path'] %}
+                            <img
+                                src="{{ url_for('static', filename=item['image_path']) }}"
+                                alt="{{ item['title'] }}"
+                                class="activity-thumb"
+                            >
+                        {% endif %}
+
+                        <div class="activity-main">
+                            <div class="item-badges" style="margin-bottom: 8px; justify-content: flex-start; flex-wrap: wrap;">
+                                {% if item['item_type'] == 'lost' %}
+                                    <span class="badge badge-lost">LOST</span>
+                                {% else %}
+                                    <span class="badge badge-found">FOUND</span>
+                                {% endif %}
+
+                                {% if item['status'] == 'open' %}
+                                    <span class="badge badge-open">Open</span>
+                                {% elif item['status'] == 'claimed' %}
+                                    <span class="badge badge-claimed">Claimed</span>
+                                {% else %}
+                                    <span class="badge badge-resolved">Resolved</span>
+                                {% endif %}
+
+                                <span class="item-category-tag">{{ item['claim_count'] }} Claim(s)</span>
+                            </div>
+
+                            <h3>
+                                <a href="{{ url_for('item_detail', item_id=item['id']) }}">{{ item['title'] }}</a>
+                            </h3>
+                            <p class="activity-sub">
+                                <strong>Category:</strong> {{ item['category'] }} &bull;
+                                <strong>Location:</strong> {{ item['location'] }} &bull;
+                                <strong>Date:</strong> {{ item['event_date'] }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="activity-actions">
+                        <a href="{{ url_for('item_detail', item_id=item['id']) }}" class="btn btn-outline btn-sm">View Details</a>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <h3>No Reported Items Yet</h3>
+            <p>Lost or found an item on campus? Post a report so others can see it.</p>
+            <a href="{{ url_for('report_item') }}" class="btn btn-purple btn-sm">Report an Item</a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -7,6 +7,7 @@ Includes:
 - Step 3: Student registration, login, and logout using Flask sessions.
 - Step 4: Lost & Found item reporting with optional photo uploads.
 - Step 5: Home page item feed, keyword search, and type/category/status filtering.
+- Step 6: Item detail view, claim request submission, and student activity tracking.
 """
 
 from datetime import date
@@ -180,6 +181,162 @@ def home():
         filters=filters,
         has_active_filters=has_active_filters,
         stats=counts_row,
+    )
+
+
+@app.route("/item/<int:item_id>")
+def item_detail(item_id):
+    """Show full details for one item and its claim request form/status."""
+    conn = get_db_connection()
+    try:
+        item = conn.execute(
+            """
+            SELECT
+                items.*,
+                users.full_name AS reporter_name,
+                users.student_id AS reporter_student_id
+            FROM items
+            JOIN users ON items.user_id = users.id
+            WHERE items.id = ?;
+            """,
+            (item_id,),
+        ).fetchone()
+
+        if item is None:
+            flash("The requested item was not found.", "error")
+            return redirect(url_for("home"))
+
+        claim_count_row = conn.execute(
+            "SELECT COUNT(*) AS count FROM claims WHERE item_id = ?;",
+            (item_id,),
+        ).fetchone()
+        claim_count = claim_count_row["count"] if claim_count_row else 0
+
+        user_claim = None
+        if session.get("user_id"):
+            user_claim = conn.execute(
+                """
+                SELECT * FROM claims
+                WHERE item_id = ? AND claimant_id = ?
+                ORDER BY id DESC
+                LIMIT 1;
+                """,
+                (item_id, session["user_id"]),
+            ).fetchone()
+    finally:
+        conn.close()
+
+    return render_template(
+        "item_detail.html",
+        item=item,
+        claim_count=claim_count,
+        user_claim=user_claim,
+    )
+
+
+@app.route("/item/<int:item_id>/claim", methods=["POST"])
+@login_required
+def submit_claim(item_id):
+    """Allow a logged-in student to submit a claim request for an open item."""
+    proof_details = request.form.get("proof_details", "").strip()
+    contact_phone = request.form.get("contact_phone", "").strip()
+
+    if not proof_details or not contact_phone:
+        flash("Please provide both verification details and a contact phone number.", "error")
+        return redirect(url_for("item_detail", item_id=item_id))
+
+    conn = get_db_connection()
+    try:
+        item = conn.execute(
+            "SELECT * FROM items WHERE id = ?;", (item_id,)
+        ).fetchone()
+
+        if item is None:
+            flash("The requested item was not found.", "error")
+            return redirect(url_for("home"))
+
+        if item["status"] != "open":
+            flash("This item is no longer open for claims.", "error")
+            return redirect(url_for("item_detail", item_id=item_id))
+
+        if item["user_id"] == session["user_id"]:
+            flash("You cannot submit a claim for your own item report.", "error")
+            return redirect(url_for("item_detail", item_id=item_id))
+
+        existing_claim = conn.execute(
+            """
+            SELECT id FROM claims
+            WHERE item_id = ? AND claimant_id = ? AND status IN ('pending', 'approved')
+            LIMIT 1;
+            """,
+            (item_id, session["user_id"]),
+        ).fetchone()
+
+        if existing_claim is not None:
+            flash("You already have an active claim request for this item.", "info")
+            return redirect(url_for("item_detail", item_id=item_id))
+
+        conn.execute(
+            """
+            INSERT INTO claims (item_id, claimant_id, proof_details, contact_phone, status)
+            VALUES (?, ?, ?, ?, 'pending');
+            """,
+            (item_id, session["user_id"], proof_details, contact_phone),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    flash(
+        "Claim request submitted! A campus admin will review your verification details.",
+        "success",
+    )
+    return redirect(url_for("item_detail", item_id=item_id))
+
+
+@app.route("/my-activity")
+@login_required
+def my_activity():
+    """Show the logged-in user's reported items and submitted claim requests."""
+    user_id = session["user_id"]
+    conn = get_db_connection()
+    try:
+        my_items = conn.execute(
+            """
+            SELECT
+                items.*,
+                COUNT(claims.id) AS claim_count
+            FROM items
+            LEFT JOIN claims ON items.id = claims.item_id
+            WHERE items.user_id = ?
+            GROUP BY items.id
+            ORDER BY items.created_at DESC, items.id DESC;
+            """,
+            (user_id,),
+        ).fetchall()
+
+        my_claims = conn.execute(
+            """
+            SELECT
+                claims.*,
+                items.title AS item_title,
+                items.item_type AS item_type,
+                items.location AS item_location,
+                items.status AS item_status
+            FROM claims
+            JOIN items ON claims.item_id = items.id
+            WHERE claims.claimant_id = ?
+            ORDER BY claims.created_at DESC, claims.id DESC;
+            """,
+            (user_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    return render_template(
+        "my_activity.html",
+        my_items=my_items,
+        my_claims=my_claims,
     )
 
 

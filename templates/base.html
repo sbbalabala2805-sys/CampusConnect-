@@ -32,6 +32,11 @@
                 <li>
                     <a href="{{ url_for('report_item') }}" class="nav-link {% if request.endpoint == 'report_item' %}active{% endif %}">Report Item</a>
                 </li>
+                {% if session.get('user_id') %}
+                    <li>
+                        <a href="{{ url_for('my_activity') }}" class="nav-link {% if request.endpoint == 'my_activity' %}active{% endif %}">My Activity</a>
+                    </li>
+                {% endif %}
                 <li><a href="{{ url_for('home') }}#how-it-works" class="nav-link">How It Works</a></li>
 
                 {% if session.get('user_id') %}
