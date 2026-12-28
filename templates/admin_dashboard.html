@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard – CampusConnect{% endblock %}
+
+{% block content %}
+<div class="section-header" style="margin-bottom: 24px;">
+    <div>
+        <h1 class="section-title" style="font-size: 1.7rem;">Admin Dashboard</h1>
+        <p class="section-subtitle">Verify student claim requests, mark items resolved, and moderate campus reports.</p>
+    </div>
+    <a href="{{ url_for('home') }}" class="btn btn-outline">View Public Feed</a>
+</div>
+
+<!-- Summary Stats Cards -->
+<section class="stats-grid-4">
+    <article class="card stat-card stat-card-blue">
+        <span class="stat-label">Total Items</span>
+        <div class="stat-value">{{ stats['total_items'] }}</div>
+        <span class="stat-meta">{{ stats['lost_count'] }} Lost &bull; {{ stats['found_count'] }} Found</span>
+    </article>
+
+    <article class="card stat-card stat-card-purple">
+        <span class="stat-label">Pending Claims</span>
+        <div class="stat-value">{{ stats['pending_claims'] }}</div>
+        <span class="stat-meta">{{ stats['approved_claims'] }} Approved overall</span>
+    </article>
+
+    <article class="card stat-card stat-card-blue">
+        <span class="stat-label">Resolved Items</span>
+        <div class="stat-value">{{ stats['resolved_items'] }}</div>
+        <span class="stat-meta">{{ stats['open_items'] }} Open &bull; {{ stats['claimed_items'] }} Claimed</span>
+    </article>
+
+    <article class="card stat-card stat-card-purple">
+        <span class="stat-label">Registered Students</span>
+        <div class="stat-value">{{ stats['student_count'] }}</div>
+        <span class="stat-meta">Active campus accounts</span>
+    </article>
+</section>
+
+<!-- Section 1: Claim Requests Queue -->
+<section class="activity-section">
+    <div class="section-header">
+        <div>
+            <h2 class="section-title">Claim Requests ({{ claims | length }})</h2>
+            <p class="section-subtitle">Pending requests appear first. Approving a claim marks the item as Claimed.</p>
+        </div>
+    </div>
+
+    {% if claims %}
+        <div class="activity-list">
+            {% for claim in claims %}
+                <article class="card admin-claim-card">
+                    <div class="admin-claim-top">
+                        <div>
+                            <div class="item-badges" style="justify-content: flex-start; flex-wrap: wrap; margin-bottom: 8px;">
+                                {% if claim['item_type'] == 'lost' %}
+                                    <span class="badge badge-lost">LOST</span>
+                                {% else %}
+                                    <span class="badge badge-found">FOUND</span>
+                                {% endif %}
+
+                                {% if claim['status'] == 'pending' %}
+                                    <span class="badge badge-pending">Pending Review</span>
+                                {% elif claim['status'] == 'approved' %}
+                                    <span class="badge badge-approved">Approved</span>
+                                {% else %}
+                                    <span class="badge badge-rejected">Rejected</span>
+                                {% endif %}
+
+                                <span class="item-category-tag">Item Status: {{ claim['item_status'] | capitalize }}</span>
+                            </div>
+
+                            <h3>
+                                <a href="{{ url_for('item_detail', item_id=claim['item_id']) }}">{{ claim['item_title'] }}</a>
+                            </h3>
+                            <p class="activity-sub">
+                                <strong>Claimant:</strong> {{ claim['claimant_name'] }} ({{ claim['claimant_student_id'] }}) &bull;
+                                <strong>Email:</strong> {{ claim['claimant_email'] }} &bull;
+                                <strong>Phone:</strong> {{ claim['contact_phone'] }}
+                            </p>
+                        </div>
+
+                        <a href="{{ url_for('item_detail', item_id=claim['item_id']) }}" class="btn btn-outline btn-sm">Open Item</a>
+                    </div>
+
+                    <div class="admin-proof-box">
+                        <strong>Submitted Proof:</strong> {{ claim['proof_details'] }}
+                    </div>
+
+                    {% if claim['status'] == 'pending' %}
+                        <form method="POST" class="admin-claim-form">
+                            <input
+                                type="text"
+                                name="admin_note"
+                                class="form-control"
+                                placeholder="Optional admin note (e.g. Verified ID at Student Desk, collect by 5 PM)"
+                                maxlength="200"
+                            >
+                            <div class="admin-claim-actions">
+                                <button
+                                    type="submit"
+                                    formaction="{{ url_for('approve_claim', claim_id=claim['id']) }}"
+                                    class="btn btn-success btn-sm"
+                                >
+                                    Approve Claim
+                                </button>
+                                <button
+                                    type="submit"
+                                    formaction="{{ url_for('reject_claim', claim_id=claim['id']) }}"
+                                    class="btn btn-danger-outline btn-sm"
+                                    data-confirm="Reject this claim request?"
+                                >
+                                    Reject
+                                </button>
+                            </div>
+                        </form>
+                    {% elif claim['admin_note'] %}
+                        <p class="activity-note"><strong>Admin Note:</strong> {{ claim['admin_note'] }}</p>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <h3>No Claim Requests Yet</h3>
+            <p>Submitted student claims will appear here for admin verification.</p>
+        </div>
+    {% endif %}
+</section>
+
+<!-- Section 2: All Reported Items Management Table -->
+<section class="activity-section">
+    <div class="section-header">
+        <div>
+            <h2 class="section-title">All Reported Items ({{ items | length }})</h2>
+            <p class="section-subtitle">Mark returned items as Resolved, reopen closed posts, or delete spam reports.</p>
+        </div>
+    </div>
+
+    {% if items %}
+        <div class="card" style="padding: 0; overflow: hidden;">
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            <th>Type</th>
+                            <th>Category &amp; Location</th>
+                            <th>Reporter</th>
+                            <th>Claims</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                            <tr>
+                                <td>
+                                    <a href="{{ url_for('item_detail', item_id=item['id']) }}" class="table-item-link">
+                                        {{ item['title'] }}
+                                    </a>
+                                    <div class="table-sub">{{ item['event_date'] }}</div>
+                                </td>
+                                <td>
+                                    {% if item['item_type'] == 'lost' %}
+                                        <span class="badge badge-lost">LOST</span>
+                                    {% else %}
+                                        <span class="badge badge-found">FOUND</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div>{{ item['category'] }}</div>
+                                    <div class="table-sub">{{ item['location'] }}</div>
+                                </td>
+                                <td>
+                                    <div>{{ item['reporter_name'] }}</div>
+                                    <div class="table-sub">{{ item['reporter_student_id'] }}</div>
+                                </td>
+                                <td>{{ item['claim_count'] }}</td>
+                                <td>
+                                    {% if item['status'] == 'open' %}
+                                        <span class="badge badge-open">Open</span>
+                                    {% elif item['status'] == 'claimed' %}
+                                        <span class="badge badge-claimed">Claimed</span>
+                                    {% else %}
+                                        <span class="badge badge-resolved">Resolved</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="table-actions">
+                                        {% if item['status'] != 'resolved' %}
+                                            <form method="POST" action="{{ url_for('resolve_item', item_id=item['id']) }}">
+                                                <button type="submit" class="btn btn-primary btn-sm">Resolve</button>
+                                            </form>
+                                        {% else %}
+                                            <form method="POST" action="{{ url_for('reopen_item', item_id=item['id']) }}">
+                                                <button type="submit" class="btn btn-outline btn-sm">Reopen</button>
+                                            </form>
+                                        {% endif %}
+
+                                        <form method="POST" action="{{ url_for('delete_item', item_id=item['id']) }}">
+                                            <button
+                                                type="submit"
+                                                class="btn btn-danger-outline btn-sm"
+                                                data-confirm="Delete '{{ item['title'] }}' permanently? This also removes its claims."
+                                            >
+                                                Delete
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <h3>No Items Reported Yet</h3>
+            <p>Reported lost and found items will appear in this management table.</p>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -188,7 +188,7 @@
 <section id="how-it-works">
     <div class="section-header">
         <h2 class="section-title">How CampusConnect Works</h2>
-        <span class="badge badge-open">Step 6 Active</span>
+        <span class="badge badge-open">Step 7 Complete</span>
     </div>
 
     <div class="grid-3">
@@ -218,13 +218,19 @@
     </div>
 </section>
 
-<!-- Next Step Preview Banner -->
+<!-- Platform Ready Banner -->
 <section class="empty-state">
-    <h3>Claim Requests &amp; Activity Tracking Active!</h3>
+    <h3>CampusConnect System Ready!</h3>
     <p>
-        Step 6 is complete: students can open any item, submit verification proof to claim it, and track statuses in My Activity.
-        Next, we will build the Admin Dashboard (Step 7) to approve or reject claims!
+        Registration, Lost/Found Reporting, Live Search, Claim Requests, My Activity, and Admin Moderation are all active.
+        {% if session.get('user_role') == 'admin' %}
+            Open the Admin Dashboard to review pending claims and manage campus posts.
+        {% endif %}
     </p>
-    <span class="badge badge-claimed">Next Up: Step 7 – Admin Dashboard</span>
+    {% if session.get('user_role') == 'admin' %}
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-purple">Open Admin Dashboard</a>
+    {% else %}
+        <span class="badge badge-open">All Core Modules Active (Steps 1–7)</span>
+    {% endif %}
 </section>
 {% endblock %}

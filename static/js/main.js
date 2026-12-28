@@ -92,4 +92,15 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         });
     }
+
+    // 6. Confirmation dialog for admin delete/reject buttons
+    const confirmButtons = document.querySelectorAll("[data-confirm]");
+    confirmButtons.forEach((btn) => {
+        btn.addEventListener("click", (event) => {
+            const message = btn.getAttribute("data-confirm");
+            if (message && !window.confirm(message)) {
+                event.preventDefault();
+            }
+        });
+    });
 });

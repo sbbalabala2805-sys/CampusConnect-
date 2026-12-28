@@ -8,6 +8,7 @@ Includes:
 - Step 4: Lost & Found item reporting with optional photo uploads.
 - Step 5: Home page item feed, keyword search, and type/category/status filtering.
 - Step 6: Item detail view, claim request submission, and student activity tracking.
+- Step 7: Admin dashboard with stats, claim approval/rejection, and item moderation.
 """
 
 from datetime import date
@@ -58,6 +59,21 @@ def login_required(view):
         if not session.get("user_id"):
             flash("Please sign in first to continue.", "info")
             return redirect(url_for("login"))
+        return view(*args, **kwargs)
+
+    return wrapped_view
+
+
+def admin_required(view):
+    """Restrict access to users signed in with the 'admin' role."""
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        if not session.get("user_id"):
+            flash("Please sign in as an admin to access that page.", "info")
+            return redirect(url_for("login"))
+        if session.get("user_role") != "admin":
+            flash("Access denied: Admin privileges are required.", "error")
+            return redirect(url_for("home"))
         return view(*args, **kwargs)
 
     return wrapped_view
@@ -537,9 +553,234 @@ def login():
         session["student_id"] = user["student_id"]
 
         flash(f"Welcome back, {user['full_name']}!", "success")
+        if user["role"] == "admin":
+            return redirect(url_for("admin_dashboard"))
         return redirect(url_for("home"))
 
     return render_template("login.html", email="")
+
+
+@app.route("/admin")
+@admin_required
+def admin_dashboard():
+    """Render the Admin Dashboard with summary metrics, claims queue, and items table."""
+    conn = get_db_connection()
+    try:
+        item_stats = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS total_items,
+                COALESCE(SUM(CASE WHEN item_type = 'lost' THEN 1 ELSE 0 END), 0) AS lost_count,
+                COALESCE(SUM(CASE WHEN item_type = 'found' THEN 1 ELSE 0 END), 0) AS found_count,
+                COALESCE(SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END), 0) AS open_items,
+                COALESCE(SUM(CASE WHEN status = 'claimed' THEN 1 ELSE 0 END), 0) AS claimed_items,
+                COALESCE(SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END), 0) AS resolved_items
+            FROM items;
+            """
+        ).fetchone()
+
+        claim_stats = conn.execute(
+            """
+            SELECT
+                COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_claims,
+                COALESCE(SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END), 0) AS approved_claims
+            FROM claims;
+            """
+        ).fetchone()
+
+        student_row = conn.execute(
+            "SELECT COUNT(*) AS student_count FROM users WHERE role = 'student';"
+        ).fetchone()
+
+        claims = conn.execute(
+            """
+            SELECT
+                claims.*,
+                items.title AS item_title,
+                items.item_type AS item_type,
+                items.status AS item_status,
+                users.full_name AS claimant_name,
+                users.student_id AS claimant_student_id,
+                users.email AS claimant_email
+            FROM claims
+            JOIN items ON claims.item_id = items.id
+            JOIN users ON claims.claimant_id = users.id
+            ORDER BY
+                CASE WHEN claims.status = 'pending' THEN 0 ELSE 1 END,
+                claims.created_at DESC,
+                claims.id DESC;
+            """
+        ).fetchall()
+
+        items = conn.execute(
+            """
+            SELECT
+                items.*,
+                users.full_name AS reporter_name,
+                users.student_id AS reporter_student_id,
+                COUNT(claims.id) AS claim_count
+            FROM items
+            JOIN users ON items.user_id = users.id
+            LEFT JOIN claims ON items.id = claims.item_id
+            GROUP BY items.id
+            ORDER BY items.created_at DESC, items.id DESC;
+            """
+        ).fetchall()
+    finally:
+        conn.close()
+
+    stats = {
+        "total_items": item_stats["total_items"],
+        "lost_count": item_stats["lost_count"],
+        "found_count": item_stats["found_count"],
+        "open_items": item_stats["open_items"],
+        "claimed_items": item_stats["claimed_items"],
+        "resolved_items": item_stats["resolved_items"],
+        "pending_claims": claim_stats["pending_claims"],
+        "approved_claims": claim_stats["approved_claims"],
+        "student_count": student_row["student_count"],
+    }
+
+    return render_template(
+        "admin_dashboard.html",
+        stats=stats,
+        claims=claims,
+        items=items,
+    )
+
+
+@app.route("/admin/claim/<int:claim_id>/approve", methods=["POST"])
+@admin_required
+def approve_claim(claim_id):
+    """Approve a pending claim, mark the item as claimed, and reject competing pending claims."""
+    admin_note = request.form.get("admin_note", "").strip()
+
+    conn = get_db_connection()
+    try:
+        claim = conn.execute(
+            "SELECT * FROM claims WHERE id = ?;", (claim_id,)
+        ).fetchone()
+
+        if claim is None:
+            flash("Claim request not found.", "error")
+            return redirect(url_for("admin_dashboard"))
+
+        conn.execute(
+            "UPDATE claims SET status = 'approved', admin_note = ? WHERE id = ?;",
+            (admin_note or "Approved by CampusConnect Admin.", claim_id),
+        )
+        conn.execute(
+            "UPDATE items SET status = 'claimed' WHERE id = ?;",
+            (claim["item_id"],),
+        )
+        # Close any other pending claims for the same item so only one claimant is approved.
+        conn.execute(
+            """
+            UPDATE claims
+            SET status = 'rejected',
+                admin_note = 'Another claim was approved for this item.'
+            WHERE item_id = ? AND id != ? AND status = 'pending';
+            """,
+            (claim["item_id"], claim_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    flash("Claim approved and item marked as Claimed.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/claim/<int:claim_id>/reject", methods=["POST"])
+@admin_required
+def reject_claim(claim_id):
+    """Reject a pending claim request with an optional admin explanation."""
+    admin_note = request.form.get("admin_note", "").strip()
+
+    conn = get_db_connection()
+    try:
+        claim = conn.execute(
+            "SELECT * FROM claims WHERE id = ?;", (claim_id,)
+        ).fetchone()
+
+        if claim is None:
+            flash("Claim request not found.", "error")
+            return redirect(url_for("admin_dashboard"))
+
+        conn.execute(
+            "UPDATE claims SET status = 'rejected', admin_note = ? WHERE id = ?;",
+            (admin_note or "Verification details did not match.", claim_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    flash("Claim request rejected.", "info")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/item/<int:item_id>/resolve", methods=["POST"])
+@admin_required
+def resolve_item(item_id):
+    """Mark an item as resolved after handover/return."""
+    conn = get_db_connection()
+    try:
+        conn.execute(
+            "UPDATE items SET status = 'resolved' WHERE id = ?;", (item_id,)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    flash("Item marked as Resolved.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/item/<int:item_id>/reopen", methods=["POST"])
+@admin_required
+def reopen_item(item_id):
+    """Reopen a resolved or claimed item back to 'open' status."""
+    conn = get_db_connection()
+    try:
+        conn.execute(
+            "UPDATE items SET status = 'open' WHERE id = ?;", (item_id,)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    flash("Item reopened.", "info")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/item/<int:item_id>/delete", methods=["POST"])
+@admin_required
+def delete_item(item_id):
+    """Delete an item report (and remove its uploaded photo file if present)."""
+    conn = get_db_connection()
+    try:
+        item = conn.execute(
+            "SELECT * FROM items WHERE id = ?;", (item_id,)
+        ).fetchone()
+
+        if item is None:
+            flash("Item not found.", "error")
+            return redirect(url_for("admin_dashboard"))
+
+        image_path = item["image_path"]
+        conn.execute("DELETE FROM items WHERE id = ?;", (item_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+    # Clean up the local image file inside static/uploads if it exists.
+    if image_path:
+        full_image_path = os.path.join(BASE_DIR, "static", image_path)
+        if os.path.isfile(full_image_path):
+            os.remove(full_image_path)
+
+    flash("Item report deleted.", "info")
+    return redirect(url_for("admin_dashboard"))
 
 
 @app.route("/logout")
